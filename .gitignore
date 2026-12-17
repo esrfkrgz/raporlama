@@ -1,0 +1,6 @@
+# Yerel veriler ve ayarlar (kişisel bilgi / parola içerebilir)
+data/
+*.log
+raporlar_guncel.*
+outlook_payload_*.json
+outlook_html_payload_*.json
