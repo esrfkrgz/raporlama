@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raporlama Admin</title>
+  <style>
+    :root { font-family: Arial, sans-serif; }
+    body { margin: 0; background: #eef2f6; color: #172033; }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h1 { font-size: 24px; margin: 0; }
+    .panel { background: #fff; border: 1px solid #dce3ed; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+    .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .tabButtons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .manageToggle, .outlookToggle { background: #52616f; }
+    .outlookPanel { display: none; }
+    .outlookPanel.open { display: block; }
+    .userPanel { display: none; }
+    .userPanel.open { display: block; }
+    .userList { display: grid; gap: 8px; margin-top: 14px; max-width: 760px; }
+    .userRow { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(150px, 1fr) minmax(180px, 1fr) auto auto; gap: 8px; align-items: center; }
+    .subTools { border-top: 1px solid #e5ebf2; margin-top: 14px; padding-top: 14px; }
+    .missingList { display: grid; gap: 7px; margin-top: 12px; max-width: 520px; }
+    .missingItem { display: flex; align-items: center; gap: 9px; border: 1px solid #dce3ed; border-radius: 6px; padding: 9px 10px; background: #fff; font-size: 14px; }
+    .missingItem input { margin: 0; }
+    label { display: grid; gap: 5px; font-weight: 700; font-size: 13px; }
+    input, select { border: 1px solid #c9d3df; border-radius: 6px; font: inherit; padding: 9px; }
+    button, a.button { border: 0; border-radius: 6px; background: #2463eb; color: #fff; font: inherit; font-weight: 700; padding: 10px 12px; cursor: pointer; text-decoration: none; }
+    a.downloadButton { display: inline-block; border-radius: 6px; background: #1f7a4d; color: #fff; font-weight: 700; padding: 9px 12px; text-decoration: none; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dce3ed; }
+    th, td { border-bottom: 1px solid #e5ebf2; padding: 9px; text-align: left; vertical-align: top; font-size: 13px; }
+    th { background: #243b53; color: #fff; position: sticky; top: 0; }
+    td.long { min-width: 220px; white-space: pre-wrap; }
+    .muted { color: #637083; font-size: 13px; }
+    .linkOut { word-break: break-all; }
+    .dangerPanel { border-color: #e3aaa4; }
+    button.danger { background: #b42318; }
+    .error { color: #b42318; font-weight: 700; }
+    button.secondary { background: #52616f; }
+    .headTools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    @media (max-width: 760px) { .userRow { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Raporlama Admin</h1>
+      <div class="headTools">
+        <a class="button" id="openExcel" href="#" target="_blank" rel="noopener">Excel'i ac</a>
+        <button id="downloadExcel" type="button">Excel indir</button>
+        <button class="secondary" id="signOut" type="button">Cikis</button>
+      </div>
+    </header>
+    <p class="muted" id="loading">Giris yapiliyor...</p>
+    <div id="app" style="display:none;">
+    <section class="panel">
+      <div class="tools">
+        <label>Kisi filtresi
+          <select id="personFilter"><option value="">Tum kisiler</option></select>
+        </label>
+        <button id="refresh">Yenile</button>
+      </div>
+      <p class="muted linkOut" id="createdLink"></p>
+      <p class="muted linkOut">Rapor sayfasi (herkese ayni link): <strong id="pageLink"></strong> <button class="secondary" id="copyLink" type="button">Linki kopyala</button></p>
+      <div class="tabButtons">
+        <button class="manageToggle" id="toggleUsers" type="button">Kisileri duzenle</button>
+        <button class="outlookToggle" id="toggleOutlook" type="button">Mail hatirlatma</button>
+      </div>
+      <div class="userPanel" id="userPanel">
+        <div class="tools subTools">
+          <label>Yeni kisi
+            <input id="newUser" placeholder="Kisi adi">
+          </label>
+          <label>Kisi maili (kurum hesabi)
+            <input id="newUserEmail" placeholder="kisi@kurum.com.tr">
+          </label>
+          <button id="addUser">Kisi ekle</button>
+        </div>
+        <p class="muted">Kisi, rapor sayfasina bu mail adresiyle giris yaptiginda raporlari bu isimle kaydedilir.</p>
+        <div class="userList" id="userList"></div>
+        <div class="tools subTools">
+          <button id="setupExcel" type="button">Excel'i hazirla (Raporlar ve Kisiler tablolarini olustur)</button>
+        </div>
+      </div>
+      <div class="outlookPanel" id="outlookPanel">
+        <div class="tools subTools">
+          <label>Hatirlatma tarihi
+            <input id="reminderDate" type="date">
+          </label>
+          <button id="checkMissing" type="button">Rapor yazmayanlari bul</button>
+          <button id="sendOutlookReminders" type="button">Mail ile otomatik gonder</button>
+        </div>
+        <div class="missingList" id="missingList"></div>
+        <div class="tools subTools">
+          <button id="sendUserFiles" type="button">Rapor sayfasi linkini herkese mail ile gonder</button>
+        </div>
+      </div>
+      <p class="muted" id="reminderResult"></p>
+    </section>
+    <table>
+      <thead>
+        <tr>
+          <th>Kayit Zamani</th>
+          <th>Kisi</th>
+          <th>Tarih</th>
+          <th>Rapor</th>
+          <th>Islem</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <section class="panel dangerPanel">
+      <strong>Tehlikeli islem</strong>
+      <p class="muted">Tum rapor kayitlarini ortak Excel dosyasindan kalici olarak siler. Kisiler korunur.</p>
+      <button class="danger" id="resetReports" type="button">Tum raporlari sil</button>
+      <span class="muted" id="resetReportResult"></span>
+    </section>
+    </div>
+  </main>
+  <script src="vendor/msal-browser.min.js"></script>
+  <script src="config.js"></script>
+  <script src="ortak.js"></script>
+  <script>
+    const R = window.Raporlama;
+    const $ = (s) => document.querySelector(s);
+    const rows = $("#rows");
+    const filter = $("#personFilter");
+    const createdLink = $("#createdLink");
+    const userPanel = $("#userPanel");
+    const userList = $("#userList");
+    const toggleUsers = $("#toggleUsers");
+    const outlookPanel = $("#outlookPanel");
+    const toggleOutlook = $("#toggleOutlook");
+    const reminderResult = $("#reminderResult");
+    const missingList = $("#missingList");
+    const escapeHtml = (text) => String(text || "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const pageUrl = R.reportPageUrl();
+    let currentUsers = [];
+    let currentReports = [];
+    let currentMissing = [];
+
+    // Hata olursa ilgili alana yazar; butonu islem bitene kadar pasif tutar.
+    async function run(button, outEl, fn) {
+      if (button) button.disabled = true;
+      try { return await fn(); }
+      catch (e) { if (outEl) { outEl.textContent = e.message; outEl.classList.add("error"); } }
+      finally { if (button) button.disabled = false; }
+    }
+    function say(el, text) { el.textContent = text; el.classList.remove("error"); }
+
+    function renderMissingUsers() {
+      missingList.innerHTML = currentMissing.map(user => `
+        <label class="missingItem">
+          <input class="reminderRecipient" type="checkbox" value="${escapeHtml(user.name)}" checked>
+          <span>${escapeHtml(user.name)}${user.email ? "" : " (mail yok)"}</span>
+        </label>
+      `).join("");
+    }
+
+    async function loadReports() {
+      const person = filter.value;
+      const [reports, users] = await Promise.all([R.getReports(), R.getUsers()]);
+      currentReports = reports.items;
+      currentUsers = users.items;
+      const names = [...new Set(currentUsers.map(u => u.name).concat(currentReports.map(r => r.person)))].filter(Boolean).sort((a, b) => a.localeCompare(b, "tr"));
+      filter.innerHTML = '<option value="">Tum kisiler</option>' + names.map(name => `<option ${name === person ? "selected" : ""}>${escapeHtml(name)}</option>`).join("");
+      renderUsers();
+      const items = person ? currentReports.filter(r => r.person === person) : currentReports;
+      rows.innerHTML = items.slice().reverse().map(item => `
+        <tr>
+          <td>${escapeHtml(item.created_at)}</td>
+          <td>${escapeHtml(item.person)}</td>
+          <td>${escapeHtml(item.start_date)}${item.end_date && item.end_date !== item.start_date ? " - " + escapeHtml(item.end_date) : ""}</td>
+          <td class="long">${escapeHtml(item.report)}</td>
+          <td><button class="deleteReport" type="button" data-id="${escapeHtml(item.id)}">Sil</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderUsers() {
+      userList.innerHTML = currentUsers.map(user => `
+        <div class="userRow" data-name="${escapeHtml(user.name)}">
+          <strong>${escapeHtml(user.name)}</strong>
+          <input class="editName" value="${escapeHtml(user.name)}">
+          <input class="editEmail" value="${escapeHtml(user.email || "")}" placeholder="kisi@kurum.com.tr">
+          <button class="saveUser" type="button">Duzenle</button>
+          <button class="deleteUser" type="button">Sil</button>
+        </div>
+      `).join("");
+    }
+
+    $("#addUser").addEventListener("click", (e) => run(e.target, createdLink, async () => {
+      const name = $("#newUser").value.trim();
+      const email = $("#newUserEmail").value.trim();
+      if (!name) return;
+      await R.addUser(name, email);
+      $("#newUser").value = "";
+      $("#newUserEmail").value = "";
+      say(createdLink, `${name} eklendi. Rapor sayfasi linkini kendisine gonderebilirsiniz.`);
+      await loadReports();
+    }));
+
+    $("#setupExcel").addEventListener("click", (e) => run(e.target, createdLink, async () => {
+      say(createdLink, "Excel hazirlaniyor...");
+      const created = await R.setupWorkbook();
+      say(createdLink, created.length ? `Olusturulan tablolar: ${created.join(", ")}.` : "Tablolar zaten hazir.");
+      await loadReports();
+    }));
+
+    $("#copyLink").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(pageUrl); say(createdLink, "Link kopyalandi."); }
+      catch (e) { say(createdLink, pageUrl); }
+    });
+
+    toggleUsers.addEventListener("click", () => {
+      userPanel.classList.toggle("open");
+      toggleUsers.textContent = userPanel.classList.contains("open") ? "Kisi duzenlemeyi gizle" : "Kisileri duzenle";
+    });
+
+    toggleOutlook.addEventListener("click", () => {
+      outlookPanel.classList.toggle("open");
+      toggleOutlook.textContent = outlookPanel.classList.contains("open") ? "Mail hatirlatmayi gizle" : "Mail hatirlatma";
+    });
+
+    userList.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const row = button.closest(".userRow");
+      const oldName = row.dataset.name;
+      const newName = row.querySelector(".editName").value.trim();
+      const email = row.querySelector(".editEmail").value.trim();
+
+      if (button.classList.contains("saveUser")) {
+        if (!newName) return;
+        run(button, createdLink, async () => {
+          say(createdLink, "Kaydediliyor...");
+          await R.renameUser(oldName, newName, email);
+          say(createdLink, "Kisi guncellendi." + (oldName !== newName ? " Eski raporlardaki ad da degistirildi." : ""));
+          await loadReports();
+        });
+      }
+
+      if (button.classList.contains("deleteUser")) {
+        if (!confirm(`${oldName} kisi listesinden kaldirilsin mi? Eski raporlar silinmez.`)) return;
+        run(button, createdLink, async () => {
+          await R.deleteUser(oldName);
+          say(createdLink, "Kisi listeden kaldirildi. Eski raporlar korunuyor.");
+          if (filter.value === oldName) filter.value = "";
+          await loadReports();
+        });
+      }
+    });
+
+    rows.addEventListener("click", (event) => {
+      const button = event.target.closest(".deleteReport");
+      if (!button) return;
+      if (!confirm("Bu rapor kaydi silinsin mi?")) return;
+      run(button, createdLink, async () => {
+        await R.deleteReport(button.dataset.id);
+        say(createdLink, "Rapor kaydi silindi.");
+        await loadReports();
+      });
+    });
+
+    $("#refresh").addEventListener("click", (e) => run(e.target, createdLink, loadReports));
+    filter.addEventListener("change", () => run(null, createdLink, loadReports));
+    $("#reminderDate").value = R.todayText();
+    $("#reminderDate").addEventListener("change", () => {
+      currentMissing = [];
+      missingList.innerHTML = "";
+      reminderResult.textContent = "";
+    });
+
+    $("#checkMissing").addEventListener("click", (e) => run(e.target, reminderResult, async () => {
+      await loadReports();
+      const date = $("#reminderDate").value;
+      currentMissing = R.missingUsers(currentReports, currentUsers, date);
+      renderMissingUsers();
+      say(reminderResult, currentMissing.length ? "Hatirlatma gonderilmeyecek kisilerin isaretini kaldirin." : "Bu tarih icin eksik rapor yok.");
+    }));
+
+    async function sendEach(list, subject, makeBody) {
+      const sent = [], skipped = [], errors = [];
+      for (const user of list) {
+        if (!user.email) { skipped.push(user.name); continue; }
+        try { await R.sendMail(user.email, subject, makeBody(user)); sent.push(user.name); }
+        catch (e) { errors.push(user.name + ": " + e.message); }
+      }
+      return { sent, skipped, errors };
+    }
+
+    function resultText(prefix, r) {
+      return `${prefix}: ${r.sent.length}. Atlanan (mail yok): ${r.skipped.length}.` + (r.errors.length ? " Hatalar: " + r.errors.join("; ") : "");
+    }
+
+    $("#sendOutlookReminders").addEventListener("click", (e) => {
+      const date = $("#reminderDate").value;
+      const names = new Set(Array.from(document.querySelectorAll(".reminderRecipient:checked")).map(input => input.value));
+      if (!currentMissing.length) { say(reminderResult, "Once rapor yazmayanlari bulun."); return; }
+      const recipients = currentMissing.filter(u => names.has(u.name));
+      if (!recipients.length) { say(reminderResult, "Hatirlatma icin secili kisi yok."); return; }
+      if (!confirm(`${date} icin secili ${recipients.length} kisiye sizin hesabinizdan mail gonderilsin mi?`)) return;
+      run(e.target, reminderResult, async () => {
+        say(reminderResult, "Mail gonderiliyor...");
+        const r = await sendEach(recipients, "Raporlama hatirlatma", (user) =>
+          `Merhaba ${user.name},\r\n\r\n${date} tarihli raporunuz henuz sisteme girilmemis gorunuyor.\r\nLutfen asagidaki linkten kurum hesabinizla giris yapip raporunuzu kaydediniz:\r\n${pageUrl}\r\n\r\nRaporlama Sistemi`);
+        say(reminderResult, resultText("Mail gonderildi", r));
+      });
+    });
+
+    $("#sendUserFiles").addEventListener("click", (e) => {
+      if (!confirm("Kisi listesindeki mail adresi olan herkese rapor sayfasi linki gonderilsin mi?")) return;
+      run(e.target, reminderResult, async () => {
+        say(reminderResult, "Linkler gonderiliyor...");
+        const r = await sendEach(currentUsers, "Raporlama sayfasi", (user) =>
+          `Merhaba ${user.name},\r\n\r\nGunluk raporlarinizi artik asagidaki linkten girebilirsiniz. Kurum hesabinizla giris yapmaniz yeterli:\r\n${pageUrl}\r\n\r\nRaporlama Sistemi`);
+        say(reminderResult, resultText("Link gonderildi", r));
+      });
+    });
+
+    $("#resetReports").addEventListener("click", (e) => {
+      const out = $("#resetReportResult");
+      if (!confirm("Tum rapor kayitlari ortak Excel dosyasindan kalici olarak silinecek. Kisiler korunur. Devam edilsin mi?")) return;
+      const answer = prompt("Onaylamak icin SIFIRLA yazin:");
+      if ((answer || "").trim().toUpperCase() !== "SIFIRLA") { say(out, "Islem iptal edildi."); return; }
+      run(e.target, out, async () => {
+        say(out, "Raporlar siliniyor...");
+        const deleted = await R.resetReports();
+        filter.value = "";
+        say(out, `${deleted} rapor kaydi silindi.`);
+        await loadReports();
+      });
+    });
+
+    $("#downloadExcel").addEventListener("click", (e) => run(e.target, createdLink, async () => {
+      location.href = await R.downloadUrl();
+    }));
+    $("#signOut").addEventListener("click", () => R.signOut());
+
+    (async () => {
+      const loading = $("#loading");
+      try {
+        const me = await R.signIn(["Mail.Send"]);
+        if (!me) return; // Microsoft giris sayfasina yonlendiriliyor
+        if (!R.isAdmin(me.email)) { loading.textContent = "Bu sayfayi acma yetkiniz yok."; return; }
+        $("#pageLink").textContent = pageUrl;
+        const f = await R.file();
+        $("#openExcel").href = f.webUrl;
+        loading.style.display = "none";
+        $("#app").style.display = "";
+        await run(null, createdLink, loadReports);
+      } catch (e) {
+        loading.textContent = "Hata: " + e.message;
+        loading.classList.add("error");
+      }
+    })();
+  </script>
+</body>
+</html>
