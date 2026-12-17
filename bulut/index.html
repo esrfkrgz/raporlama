@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raporlama</title>
+  <style>
+    :root { font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f5f7fa; color: #172033; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 18px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    h1 { font-size: 24px; margin: 0; }
+    form { background: #fff; border: 1px solid #dce3ed; border-radius: 8px; padding: 18px; display: grid; gap: 14px; }
+    label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+    input, textarea { border: 1px solid #c9d3df; border-radius: 6px; font: inherit; padding: 10px; }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    button { border: 0; border-radius: 6px; background: #2463eb; color: #fff; font: inherit; font-weight: 700; padding: 12px 14px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    button.secondary { background: #52616f; padding: 8px 10px; font-size: 13px; }
+    .muted { color: #637083; font-size: 13px; margin: 14px 0 6px; }
+    .status { min-height: 22px; font-size: 14px; }
+    .status.error { color: #b42318; font-weight: 700; }
+    .warnings { display: grid; gap: 8px; margin-bottom: 16px; }
+    .warning { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff4f4; border: 1px solid #f3b4b4; border-left: 4px solid #d23b3b; border-radius: 6px; padding: 10px 12px; font-size: 14px; color: #7a1f1f; }
+    .warning .closeWarn { border: 0; background: transparent; color: #7a1f1f; font-size: 18px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0 4px; }
+    @media (max-width: 620px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="title">Gunluk Rapor</h1>
+      <button class="secondary" id="signOut" type="button" style="display:none;">Cikis</button>
+    </header>
+    <div id="warnings" class="warnings" style="display:none;"></div>
+    <form id="reportForm" style="display:none;">
+      <div class="row">
+        <label>Baslangic tarihi
+          <input type="date" name="start_date">
+        </label>
+        <label>Bitis tarihi
+          <input type="date" name="end_date">
+        </label>
+      </div>
+      <label>Rapor
+        <textarea name="report" placeholder="Raporunuzu yazin..."></textarea>
+      </label>
+      <button type="submit" id="saveBtn">Kaydet</button>
+      <div class="status" id="status"></div>
+    </form>
+    <p class="status" id="loading">Giris yapiliyor...</p>
+  </main>
+  <script src="vendor/msal-browser.min.js"></script>
+  <script src="config.js"></script>
+  <script src="ortak.js"></script>
+  <script>
+    const R = window.Raporlama;
+    const form = document.querySelector("#reportForm");
+    const statusBox = document.querySelector("#status");
+    const warnBox = document.querySelector("#warnings");
+    const loading = document.querySelector("#loading");
+    const saveBtn = document.querySelector("#saveBtn");
+    let me = null;
+    let person = "";
+    let DISMISS_KEY = "";
+    let DRAFT_KEY = "";
+
+    const today = R.todayText();
+    form.start_date.value = today;
+    form.end_date.value = today;
+
+    function setStatus(text, isError) {
+      statusBox.textContent = text;
+      statusBox.classList.toggle("error", !!isError);
+    }
+
+    function getDismissed() {
+      try { return new Set(JSON.parse(localStorage.getItem(DISMISS_KEY) || "[]")); }
+      catch (e) { return new Set(); }
+    }
+    function dismissDate(day) {
+      const set = getDismissed();
+      set.add(day);
+      localStorage.setItem(DISMISS_KEY, JSON.stringify([...set]));
+      renderWarnings();
+    }
+    function renderWarnings() {
+      const dismissed = getDismissed();
+      const dates = (window.__missingDates || []).filter(d => !dismissed.has(d));
+      if (!dates.length) { warnBox.style.display = "none"; warnBox.innerHTML = ""; return; }
+      warnBox.style.display = "grid";
+      warnBox.innerHTML = dates.map(d => `
+        <div class="warning">
+          <span>${d} tarihli raporunuz iletilmemis gorunuyor.</span>
+          <button type="button" class="closeWarn" data-date="${d}" title="Kapat">x</button>
+        </div>`).join("");
+    }
+    warnBox.addEventListener("click", (e) => {
+      const btn = e.target.closest(".closeWarn");
+      if (btn) dismissDate(btn.dataset.date);
+    });
+
+    async function loadStatus() {
+      try {
+        const data = await R.getReports();
+        const mine = data.items.filter(r => (r.email && r.email === me.email) || r.person === person);
+        window.__missingDates = R.missingDates(mine);
+      } catch (e) {
+        window.__missingDates = [];
+      }
+      renderWarnings();
+    }
+
+    // Yazilan metin kaybolmasin diye taslak olarak saklanir (gonderim kuyrugu degildir).
+    form.report.addEventListener("input", () => localStorage.setItem(DRAFT_KEY, form.report.value));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.report.value.trim()) { setStatus("Rapor bos olamaz.", true); return; }
+      if (form.end_date.value && form.start_date.value && form.end_date.value < form.start_date.value) {
+        setStatus("Bitis tarihi baslangic tarihinden once olamaz.", true);
+        return;
+      }
+      saveBtn.disabled = true;
+      setStatus("Kaydediliyor...");
+      try {
+        await R.addReport({
+          person,
+          email: me.email,
+          start_date: form.start_date.value,
+          end_date: form.end_date.value,
+          report: form.report.value
+        });
+        form.report.value = "";
+        localStorage.removeItem(DRAFT_KEY);
+        setStatus("Kaydedildi.");
+        await loadStatus();
+      } catch (error) {
+        setStatus("Kaydedilemedi: " + error.message + " Yazdiginiz metin bu sayfada duruyor, tekrar Kaydet'e basabilirsiniz.", true);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    document.querySelector("#signOut").addEventListener("click", () => R.signOut());
+
+    (async () => {
+      try {
+        me = await R.signIn();
+        if (!me) return; // Microsoft giris sayfasina yonlendiriliyor
+        person = me.name;
+        try {
+          const users = await R.getUsers();
+          const found = users.items.find(u => u.email && u.email === me.email);
+          if (found) person = found.name;
+        } catch (e) { }
+        DISMISS_KEY = "rapor_uyari_kapatildi_" + me.email;
+        DRAFT_KEY = "rapor_taslak_" + me.email;
+        form.report.value = localStorage.getItem(DRAFT_KEY) || "";
+        document.title = person + " - Raporlama";
+        document.querySelector("#title").textContent = person + " - Gunluk Rapor";
+        document.querySelector("#signOut").style.display = "";
+        loading.style.display = "none";
+        form.style.display = "grid";
+        await loadStatus();
+      } catch (e) {
+        loading.textContent = "Hata: " + e.message;
+        loading.classList.add("error");
+      }
+    })();
+  </script>
+</body>
+</html>
