@@ -38,6 +38,7 @@
     .dangerPanel { border-color: #e3aaa4; }
     button.danger { background: #b42318; }
     @media (max-width: 760px) { .userRow { grid-template-columns: 1fr; } }
+      .leaveTag { display: inline-block; background: #eef4ff; color: #1f4fbf; border: 1px solid #b9cdf5; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -150,7 +151,7 @@
           <td>${escapeHtml(item.created_at)}</td>
           <td>${escapeHtml(item.person)}</td>
           <td>${escapeHtml(item.start_date)}${item.end_date && item.end_date !== item.start_date ? " - " + escapeHtml(item.end_date) : ""}</td>
-          <td class="long">${escapeHtml(item.report)}</td>
+          <td class="long">${item.report === "[IZINLI]" ? '<span class="leaveTag">Izinli</span>' : escapeHtml(item.report)}</td>
           <td><button class="deleteReport" type="button" data-id="${escapeHtml(item.id)}">Sil</button></td>
         </tr>
       `).join("");

@@ -8,6 +8,8 @@
   const BASE_SCOPES = ["User.Read", "Files.ReadWrite.All"];
   const REPORT_HEADERS = ["ID", "Kayit Zamani", "Kisi", "Eposta", "Baslangic Tarihi", "Bitis Tarihi", "Rapor"];
   const USER_HEADERS = ["Ad", "Eposta"];
+  // Kisi uyaridan "Izinliydim" dediginde Rapor sutununa yazilan sabit metin.
+  const LEAVE_TEXT = "[IZINLI]";
   const RETRY_STATUS = [409, 423, 429, 500, 502, 503, 504];
 
   let pca = null;
@@ -400,7 +402,7 @@
   }
 
   window.Raporlama = {
-    cfg, signIn, signOut, file, getReports, getUsers, addReport, deleteReport, resetReports,
+    LEAVE_TEXT, cfg, signIn, signOut, file, getReports, getUsers, addReport, deleteReport, resetReports,
     addUser, renameUser, deleteUser, setupWorkbook, downloadUrl, sendMail,
     missingDates, missingUsers, todayText, isAdmin, reportPageUrl: () => folderUrl()
   };

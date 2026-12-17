@@ -39,7 +39,8 @@ Windows üzerinde çalışan, kurulum gerektirmeyen bir raporlama ve rapor takip
 - Admin paneli: tüm raporları görüntüleme, kişiye göre filtreleme, rapor silme
 - Kişi yönetimi: kişi ekleme, düzenleme, silme ve kişiye özel HTML raporlama dosyası oluşturma
 - Kişi sayfası: tarih aralığı seçimi, rapor metni ve iş adedi girişi
-- Hafta içi günler için eksik rapor uyarısı
+- Hafta içi günler için eksik rapor uyarısı (cumartesi ve pazar eksik sayılmaz)
+- Eksik rapor uyarısında **İzinliydim** butonu: o gün `[IZINLI]` olarak kaydedilir, eksik listesinden ve hatırlatmalardan düşer (bulut sürümünde de aynı)
 - Program kapalıyken girilen raporları tarayıcıda geçici kuyruğa alma
 - Outlook ile rapor hatırlatma ve güncel HTML dosyası gönderme
 - Excel (`.xlsx`) ve CSV (`.csv`) dışa aktarma

@@ -22,6 +22,9 @@
     .status { min-height: 22px; font-size: 14px; }
     .warnings { display: grid; gap: 8px; margin-bottom: 16px; }
     .warning { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff4f4; border: 1px solid #f3b4b4; border-left: 4px solid #d23b3b; border-radius: 6px; padding: 10px 12px; font-size: 14px; color: #7a1f1f; }
+    .warning .actions { display: flex; align-items: center; gap: 6px; }
+    .warning .leaveBtn { border: 1px solid #c97a7a; background: #fff; color: #7a1f1f; border-radius: 5px; font-size: 13px; font-weight: 700; padding: 5px 9px; cursor: pointer; }
+    .warning .leaveBtn:disabled { opacity: .6; cursor: default; }
     .warning .closeWarn { border: 0; background: transparent; color: #7a1f1f; font-size: 18px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0 4px; }
     @media (max-width: 620px) { .row { grid-template-columns: 1fr; } .numberField { max-width: none; } }
   </style>
@@ -110,13 +113,43 @@
       warnBox.innerHTML = dates.map(d => `
         <div class="warning">
           <span>${d} tarihli raporunuz iletilmemis gorunuyor.</span>
-          <button type="button" class="closeWarn" data-date="${d}" title="Kapat">x</button>
+          <span class="actions">
+            <button type="button" class="leaveBtn" data-date="${d}" title="Bu gun izinliydim, rapor gerekmez">Izinliydim</button>
+            <button type="button" class="closeWarn" data-date="${d}" title="Kapat">x</button>
+          </span>
         </div>`).join("");
     }
     warnBox.addEventListener("click", (e) => {
+      const leave = e.target.closest(".leaveBtn");
+      if (leave) { markLeave(leave); return; }
       const btn = e.target.closest(".closeWarn");
       if (btn) dismissDate(btn.dataset.date);
     });
+
+    // Uyaridaki gun icin "izinli" kaydi gonderir; sunucu kapaliysa kuyruga alinir.
+    const LEAVE_TEXT = "[IZINLI]";
+    async function markLeave(btn) {
+      const day = btn.dataset.date;
+      const payload = { person, start_date: day, end_date: day, report: LEAVE_TEXT };
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${apiBase}/api/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Kayit basarisiz.");
+        statusBox.textContent = day + " izinli olarak kaydedildi.";
+        await loadStatus();
+      } catch (e) {
+        const queue = getQueue();
+        queue.push(payload);
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+        statusBox.textContent = day + " izinli olarak saklandi, gonderilecek.";
+        renderWarnings();
+      }
+    }
 
     async function loadStatus() {
       try {
